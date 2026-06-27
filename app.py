@@ -95,12 +95,14 @@ def upsert_insumo(centro_id: int, categoria: str, nivel: str):
     res = requests.post(f"{SUPABASE_REST_URL}/insumos_necesidades", headers=upsert_headers, json=payload)
     res.raise_for_status()
 
-def insertar_centro(nombre: str, ubicacion: str, lat: float, lon: float):
+def insertar_centro(nombre: str, ubicacion: str, lat: float, lon: float, encargado: str = None, contacto: str = None):
     payload = {
         "nombre": nombre.strip(),
         "ubicacion": ubicacion.strip(),
         "lat": lat,
         "lon": lon,
+        "encargado": encargado.strip() if encargado else None,
+        "contacto": contacto.strip() if contacto else None,
     }
     res = requests.post(f"{SUPABASE_REST_URL}/centros_acopio", headers=HEADERS, json=payload)
     res.raise_for_status()
@@ -175,7 +177,47 @@ else:
     st.info("Aún no se han registrado centros de acopio.")
 
 # ──────────────────────────────────────────────
-# Sección 2 – Dashboard de Necesidades
+# Sección 2 – Oportunidades de Intercambio (Matchmaking)
+# ──────────────────────────────────────────────
+st.header("🤝 Oportunidades de Intercambio")
+
+if centros:
+    insumos_todos = cargar_insumos()
+    excesos = [ins for ins in insumos_todos if ins["nivel_urgencia_semaforo"] == "verde"]
+    urgencias = [ins for ins in insumos_todos if ins["nivel_urgencia_semaforo"] == "rojo"]
+    
+    matches = []
+    for exc in excesos:
+        for urg in urgencias:
+            if exc["categoria_insumo"].lower() == urg["categoria_insumo"].lower() and exc["centro_id"] != urg["centro_id"]:
+                centro_exc = next((c for c in centros if c["id"] == exc["centro_id"]), None)
+                centro_urg = next((c for c in centros if c["id"] == urg["centro_id"]), None)
+                if centro_exc and centro_urg:
+                    matches.append({
+                        "item": exc["categoria_insumo"],
+                        "origen": centro_exc,
+                        "destino": centro_urg
+                    })
+    
+    if matches:
+        for match in matches:
+            st.info(f"**{match['origen']['nombre']}** tiene exceso de **{match['item']}** que **{match['destino']['nombre']}** necesita urgentemente.")
+            col1, col2 = st.columns(2)
+            with col1:
+                contacto_orig = match['origen'].get('contacto')
+                if contacto_orig:
+                    st.markdown(f"[📲 Contactar a {match['origen']['nombre']}](https://wa.me/{contacto_orig})")
+            with col2:
+                contacto_dest = match['destino'].get('contacto')
+                if contacto_dest:
+                    st.markdown(f"[📲 Contactar a {match['destino']['nombre']}](https://wa.me/{contacto_dest})")
+    else:
+        st.success("No hay oportunidades de intercambio registradas por ahora.")
+else:
+    st.info("Aún no se han registrado centros de acopio.")
+
+# ──────────────────────────────────────────────
+# Sección 3 – Dashboard de Necesidades
 # ──────────────────────────────────────────────
 st.header("📋 Necesidades por Centro")
 
@@ -197,6 +239,20 @@ if centros:
 
         for nombre_centro, items in agrupado.items():
             st.subheader(nombre_centro)
+            
+            # WhatsApp and Encargado
+            centro_data = next((c for c in centros if c["nombre"] == nombre_centro), None)
+            if centro_data:
+                enc = centro_data.get('encargado')
+                cont = centro_data.get('contacto')
+                texto_cont = f"👤 **Encargado:** {enc}" if enc else ""
+                if cont:
+                    if texto_cont:
+                        texto_cont += " | "
+                    texto_cont += f"[📲 Contactar por WhatsApp](https://wa.me/{cont})"
+                if texto_cont:
+                    st.markdown(texto_cont)
+
             for item in items:
                 nivel = item["nivel_urgencia_semaforo"]
                 info = SEMAFORO.get(nivel, SEMAFORO["rojo"])
@@ -222,7 +278,7 @@ else:
     st.warning("Registra al menos un centro de acopio para comenzar.")
 
 # ──────────────────────────────────────────────
-# Sección 3 – Panel de Coordinador
+# Sección 4 – Panel de Coordinador
 # ──────────────────────────────────────────────
 st.divider()
 st.header("🔐 Panel de Coordinador")
@@ -284,6 +340,12 @@ else:
                 lat_nueva = st.number_input("Latitud:", value=10.48, format="%.6f")
             with col_lon:
                 lon_nueva = st.number_input("Longitud:", value=-66.90, format="%.6f")
+                
+            col_enc, col_cont = st.columns(2)
+            with col_enc:
+                encargado_nuevo = st.text_input("Nombre del encargado:")
+            with col_cont:
+                contacto_nuevo = st.text_input("WhatsApp (ej. 584141234567):")
 
             registrar = st.form_submit_button("📍 Registrar Centro", use_container_width=True)
             if registrar:
@@ -291,7 +353,7 @@ else:
                     st.error("El nombre del centro es obligatorio.")
                 else:
                     try:
-                        insertar_centro(nombre_nuevo, ubicacion_nueva, lat_nueva, lon_nueva)
+                        insertar_centro(nombre_nuevo, ubicacion_nueva, lat_nueva, lon_nueva, encargado_nuevo, contacto_nuevo)
                         st.success(f"Centro «{nombre_nuevo}» registrado.")
                         st.rerun()
                     except Exception as e:

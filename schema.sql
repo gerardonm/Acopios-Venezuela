@@ -11,6 +11,8 @@ CREATE TABLE IF NOT EXISTS centros_acopio (
     ubicacion   TEXT,                       -- dirección o referencia textual
     lat         DOUBLE PRECISION NOT NULL,  -- latitud  (para el mapa)
     lon         DOUBLE PRECISION NOT NULL,  -- longitud (para el mapa)
+    encargado   TEXT,                       -- Nombre de la persona a cargo
+    contacto    TEXT,                       -- Número de WhatsApp (ej. 584141234567)
     creado_en   TIMESTAMPTZ DEFAULT NOW()
 );
 
@@ -32,10 +34,10 @@ CREATE INDEX IF NOT EXISTS idx_insumos_centro
     ON insumos_necesidades (centro_id);
 
 -- 4. Datos iniciales de ejemplo (opcional – eliminar en producción)
-INSERT INTO centros_acopio (nombre, ubicacion, lat, lon) VALUES
-    ('Refugio Escuela Bolívar',   'Av. Principal, Caracas',   10.4806, -66.9036),
-    ('Centro Comunitario Miranda', 'Calle 5, Los Teques',     10.3457, -67.0408),
-    ('Iglesia San José',           'Sector Centro, La Guaira', 10.6015, -66.9333);
+INSERT INTO centros_acopio (nombre, ubicacion, lat, lon, encargado, contacto) VALUES
+    ('Refugio Escuela Bolívar',   'Av. Principal, Caracas',   10.4806, -66.9036, 'María González', '584141234567'),
+    ('Centro Comunitario Miranda', 'Calle 5, Los Teques',     10.3457, -67.0408, 'Pedro Pérez', '584129876543'),
+    ('Iglesia San José',           'Sector Centro, La Guaira', 10.6015, -66.9333, 'Hermana Rosa', '584245558899');
 
 INSERT INTO insumos_necesidades (centro_id, categoria_insumo, nivel_urgencia_semaforo) VALUES
     (1, 'Agua',      'rojo'),
